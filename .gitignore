@@ -1,6 +1,5 @@
-.DS_Store
 __pycache__/
 *.pyc
-node_modules/
+.DS_Store
+data/*.tmp
 _site/
-.env*

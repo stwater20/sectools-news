@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>資安新聞 · 臺灣與國際資安快報 | SecTools News</title>
+<meta name="description" content="一次查看臺灣與國際資安新聞、官方漏洞通報和研究動態。依 CVE 編號、來源或關鍵字追蹤，整理相關報導，收藏稍後閱讀。">
+<link rel="canonical" href="https://news.sectools.tw/">
+<link rel="icon" href="./brand.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<a href="#feed" class="skip">跳到新聞清單</a>
+<header><div class="wrap top">
+<a class="brand" href="./"><img width="38" height="38" src="./brand.svg" alt="">SecTools <span>News</span></a>
+<nav aria-label="SecTools 系列"><a href="https://cve.sectools.tw/">漏洞情報</a><a aria-current="page" href="./">資安新聞</a><a href="https://intel.sectools.tw/">IOC 比對</a><a href="https://logs.sectools.tw/">日誌分析</a></nav>
+<button class="iconbtn mobile" id="navMenu" aria-label="開啟工具選單" aria-expanded="false" data-icon="menu"></button>
+<label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="搜尋新聞、產品或 CVE" aria-label="搜尋新聞、產品或 CVE" maxlength="160"><kbd>/</kbd></label>
+</div></header>
+<main class="wrap">
+<section class="mast">
+<div><h1>資安新聞<span>.</span></h1><p id="date"></p></div>
+<button id="sources"><span data-icon="signal"></span><span id="sourceCount">新聞來源</span><span data-icon="chevron"></span></button>
+</section>
+<noscript>請開啟 JavaScript 讀取新聞。你也可以<a href="./data/news.json">下載標題索引</a>。</noscript>
+<div id="state" role="status">正在讀取新聞索引…</div>
+<div id="desk" hidden>
+<div class="cover" id="cover">
+<article id="lead"></article>
+<section class="trend"><div class="section-title"><h2><span data-icon="trend"></span>熱門主題</h2><span>近 7 日 · 篇數</span></div><div id="bars"></div></section>
+</div>
+<section id="feed" tabindex="-1">
+<div class="tabs">
+<div class="views" role="group" aria-label="切換清單">
+<button data-view="all" aria-pressed="true">最新動態</button>
+<button data-view="mine" aria-pressed="false">我的追蹤</button>
+<button data-view="saved" aria-pressed="false"><span data-icon="bookmark"></span>稍後閱讀 <small id="saveN">0</small></button>
+</div>
+<button id="edit" class="thin"><span data-icon="sliders"></span>設定追蹤</button>
+</div>
+<div class="layout">
+<div class="left">
+<div class="toolbar">
+<select id="type" aria-label="篩選新聞來源"></select>
+<select id="topic" aria-label="篩選新聞主題"></select>
+<select id="hours" aria-label="篩選發布時間"><option value="0">不限時間</option><option value="24">24 小時</option><option value="168">近 7 日</option><option value="720">近 30 日</option></select>
+<button id="more" class="iconbtn" aria-label="更多閱讀選項" title="更多閱讀選項" data-icon="filter" aria-expanded="false"></button>
+<span id="total" role="status"></span>
+</div>
+<div id="options" hidden><label><input id="unread" type="checkbox">只看未讀</label><label><input id="group" type="checkbox" checked>合併相關報導</label><button id="download"><span data-icon="download"></span>匯出清單</button></div>
+<div id="active"></div>
+<div id="stories"></div>
+<button id="next" class="thin" hidden>載入更多</button>
+</div>
+<aside>
+<div class="section-title"><h2><span data-icon="pin"></span>臺灣警訊</h2><button data-source="nics">全部 <span data-icon="arrow"></span></button></div>
+<div id="advisories"></div>
+<a class="direct" href="https://www.twcert.org.tw/" target="_blank" rel="noopener noreferrer">前往 TWCERT/CC <span data-icon="external"></span></a>
+<div class="tips"><h3>快速搜尋</h3><p>按 <kbd>/</kbd> 開始搜尋。用空白組合關鍵字，減號排除不想看的詞。</p><button id="example">Microsoft -AI <span data-icon="search"></span></button></div>
+</aside>
+</div>
+</section>
+</div>
+</main>
+<footer class="wrap"><a href="https://sectools.tw/">SecTools.tw</a><span>標題歸原出版方所有。時間為臺北時間，點選標題另開原文。</span><button id="about">來源與隱私</button><a href="#">回頂端 ↑</a></footer>
+<dialog id="panel" aria-labelledby="panelTitle"><div class="dialogTop"><h2 id="panelTitle"></h2><button id="close" aria-label="關閉" data-icon="close" class="iconbtn"></button></div><div id="dialogContent"></div></dialog>
+<div id="toast" role="status"></div>
+</body></html>
