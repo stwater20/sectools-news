@@ -61,3 +61,19 @@ export function validItem(i,sources){
       Array.isArray(i.cves) && i.cves.every(c=>/^CVE-\d{4}-\d{4,19}$/.test(c));
   } catch {return false;}
 }
+
+export function coverage(group){
+  const entries=[group.first,...group.related].sort((a,b)=>b.item.ts-a.item.ts);
+  return {entries,unique:new Set(entries.map(x=>x.item.src)).size};
+}
+export function roundup(groups,sources,limit,stamp,formatTime){
+  const items=groups.slice(0,limit);
+  const text=items.map((g,idx)=>{
+    const {entries,unique}=coverage(g);
+    const heading=String(idx+1).padStart(2,'0')+'　'+g.first.item.title;
+    const links=entries.map(({item})=>'  '+sources[item.src].name+' · '+formatTime(item.ts)+'\n  '+item.url);
+    const ids=[...new Set(entries.flatMap(x=>x.item.cves))];
+    return [heading,'  '+unique+' 個來源 · '+entries.length+' 篇',...links,...ids.map(id=>'  https://cve.sectools.tw/#'+id)].join('\n');
+  });
+  return ['SecTools 資安簡報｜'+stamp+'（臺北時間）','依目前篩選整理 '+items.length+' 組新聞，相關報導請核對原文。','',text.join('\n\n')].join('\n');
+}

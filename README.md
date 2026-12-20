@@ -1,5 +1,7 @@
 # SecTools News｜資安新聞
 
+[![資安新聞 · 臺灣與國際資安快報 | SecTools News](./share.png)](https://news.sectools.tw/)
+
 [news.sectools.tw](https://news.sectools.tw/) 將臺灣警訊、國際報導和研究單位的公開 RSS／Atom 標題放在同一個閱讀頁面。所有時間皆為臺北時間。標題由原出版方提供，點選後另開來源網站，索引不收錄全文、摘要或圖片。本站和所列來源沒有隸屬關係。
 
 ## 閱讀方式
@@ -9,6 +11,10 @@
 - 用書籤保留稍後閱讀的標題和網址。即使報導退出索引，仍能從收藏取得原文連結。篩選列的選項可只看未讀、關閉分組或下載符合條件的純文字清單。
 - 點選熱門主題可讀近 7 日相關報導。同一篇可以有多個主題。焦點優先選擇近期臺灣資安報導，未經人工審稿。臺灣警訊欄專列國家資通安全研究院公告。
 - CVE 標籤來自標題或部分來源的短摘要。點選編號會連到 [SecTools 漏洞情報](https://cve.sectools.tw/) 查詢是否列入 KEV。缺少標籤不代表該事件沒有相關漏洞。
+
+## 整理跨來源動態
+
+參考 [Feedly Top Stories](https://feedly.com/new-features/posts/top-stories-ti) 的事件分組。在「多方報導」查看至少兩個來源的時間序列，每組顯示關聯依據。按 J 或 K 逐篇跳轉。先以收藏或主題篩選，再按「產生簡報」預覽最多十組標題、原文與 CVE 連結，可複製或下載純文字。標題和 CVE 自動配對可能誤合或漏合，請閱讀原文判斷。
 
 ## 參考產品與取捨
 
@@ -28,7 +34,7 @@
 - 研究：[Cisco Talos](https://blog.talosintelligence.com/rss/)、[Google Safety](https://blog.google/innovation-and-ai/technology/safety-security/rss/)、[Microsoft Security](https://www.microsoft.com/en-us/security/blog/feed/)、[Cloudflare](https://blog.cloudflare.com/tag/security/rss/)
 - [TWCERT/CC 訂閱說明](https://www.twcert.org.tw/tw/cp-40-2835-507dc-1.html) 限制轉載，因此在網站上只提供官方網站連結。
 
-瀏覽器只向本站要求靜態資產與索引，不向第三方送出搜尋詞、追蹤設定、已讀或收藏。這些紀錄儲存在目前瀏覽器的 localStorage，清除網站資料會移除紀錄。點選外部連結後，該網站能看到該筆請求。網站不依賴 WordPress、資料庫或常駐伺服器。
+網站經 Cloudflare 代理，可能附有流量統計。新聞程式不向第三方送出搜尋詞、追蹤設定、已讀或收藏。這些紀錄儲存在目前瀏覽器的 localStorage，清除網站資料會移除紀錄。點選外部連結後，該網站能看到該筆請求。網站不依賴 WordPress、資料庫或常駐伺服器。
 
 ## 建置與測試
 

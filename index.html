@@ -11,18 +11,28 @@
 <link rel="icon" href="./brand.svg">
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./app.js"></script>
+<meta property="og:site_name" content="SecTools.tw">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="資安新聞 · 臺灣與國際資安快報 | SecTools News">
+<meta property="og:description" content="一次查看臺灣與國際資安新聞、官方漏洞通報和研究動態。依 CVE 編號、來源或關鍵字追蹤，整理相關報導，收藏稍後閱讀。">
+<meta property="og:url" content="https://news.sectools.tw/">
+<meta property="og:image" content="https://news.sectools.tw/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="資安新聞 · 臺灣與國際資安快報 | SecTools News">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <a href="#feed" class="skip">跳到新聞清單</a>
-<header><div class="wrap top">
-<a class="brand" href="./"><img width="38" height="38" src="./brand.svg" alt="">SecTools <span>News</span></a>
-<nav aria-label="SecTools 系列"><a href="https://cve.sectools.tw/">漏洞情報</a><a aria-current="page" href="./">資安新聞</a><a href="https://intel.sectools.tw/">IOC 比對</a><a href="https://logs.sectools.tw/">日誌分析</a></nav>
-<button class="iconbtn mobile" id="navMenu" aria-label="開啟工具選單" aria-expanded="false" data-icon="menu"></button>
-<label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="搜尋新聞、產品或 CVE" aria-label="搜尋新聞、產品或 CVE" maxlength="160"><kbd>/</kbd></label>
+<header><div class="wrap suite">
+<a class="identity" href="./" aria-label="SecTools News 首頁"><img src="./brand.svg" alt="" width="40" height="40">SecTools<span>News</span></a>
+<nav aria-label="SecTools 服務"><a href="https://cve.sectools.tw/">漏洞情報</a><a href="./" aria-current="page">資安新聞</a><a href="https://intel.sectools.tw/">IOC 比對</a><a href="https://logs.sectools.tw/">日誌分析</a></nav>
+<label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="搜尋新聞、產品或 CVE" aria-label="搜尋新聞、產品或 CVE" maxlength="160" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" spellcheck="false" autocomplete="off"><kbd>/</kbd></label>
 </div></header>
 <main class="wrap">
 <section class="mast">
-<div><h1>資安新聞<span>.</span></h1><p id="date"></p></div>
+<div><h1>資安新聞</h1><p id="date"></p></div>
 <button id="sources"><span data-icon="signal"></span><span id="sourceCount">新聞來源</span><span data-icon="chevron"></span></button>
 </section>
 <noscript>請開啟 JavaScript 讀取新聞。你也可以<a href="./data/news.json">下載標題索引</a>。</noscript>
@@ -36,10 +46,11 @@
 <div class="tabs">
 <div class="views" role="group" aria-label="切換清單">
 <button data-view="all" aria-pressed="true">最新動態</button>
+<button data-view="multi" aria-pressed="false">多方報導</button>
 <button data-view="mine" aria-pressed="false">我的追蹤</button>
 <button data-view="saved" aria-pressed="false"><span data-icon="bookmark"></span>稍後閱讀 <small id="saveN">0</small></button>
 </div>
-<button id="edit" class="thin"><span data-icon="sliders"></span>設定追蹤</button>
+<div class="viewActions"><button id="digest" class="dark">產生簡報</button><button id="edit" class="thin"><span data-icon="sliders"></span>設定追蹤</button></div>
 </div>
 <div class="layout">
 <div class="left">
@@ -52,20 +63,21 @@
 </div>
 <div id="options" hidden><label><input id="unread" type="checkbox">只看未讀</label><label><input id="group" type="checkbox" checked>合併相關報導</label><button id="download"><span data-icon="download"></span>匯出清單</button></div>
 <div id="active"></div>
+<div id="multiNote" hidden>同一 CVE 或相近標題的跨來源報導，依最新進展排序。分組由程式推測，請核對原文。</div>
 <div id="stories"></div>
 <button id="next" class="thin" hidden>載入更多</button>
 </div>
 <aside>
 <div class="section-title"><h2><span data-icon="pin"></span>臺灣警訊</h2><button data-source="nics">全部 <span data-icon="arrow"></span></button></div>
 <div id="advisories"></div>
-<a class="direct" href="https://www.twcert.org.tw/" target="_blank" rel="noopener noreferrer">前往 TWCERT/CC <span data-icon="external"></span></a>
-<div class="tips"><h3>快速搜尋</h3><p>按 <kbd>/</kbd> 開始搜尋。用空白組合關鍵字，減號排除不想看的詞。</p><button id="example">Microsoft -AI <span data-icon="search"></span></button></div>
+<a class="direct" href="https://www.twcert.org.tw/" target="_blank" rel="noopener noreferrer">前往 TWCERT/CC</a>
+<div class="tips"><h3>快速搜尋</h3><p>按 <kbd>/</kbd> 搜尋，按 <kbd>J</kbd> 或 <kbd>K</kbd> 跳到下一則或上一則。用空白組合關鍵字，減號排除不想看的詞。</p><button id="example">Microsoft -AI <span data-icon="search"></span></button></div>
 </aside>
 </div>
 </section>
 </div>
 </main>
-<footer class="wrap"><a href="https://sectools.tw/">SecTools.tw</a><span>標題歸原出版方所有。時間為臺北時間，點選標題另開原文。</span><button id="about">來源與隱私</button><a href="#">回頂端 ↑</a></footer>
+<footer class="wrap"><a href="https://sectools.tw/">SecTools.tw</a><span>標題歸原出版方所有。時間為臺北時間，點選標題另開原文。</span><button id="about">來源與隱私</button><a href="#">回頂端</a></footer>
 <dialog id="panel" aria-labelledby="panelTitle"><div class="dialogTop"><h2 id="panelTitle"></h2><button id="close" aria-label="關閉" data-icon="close" class="iconbtn"></button></div><div id="dialogContent"></div></dialog>
 <div id="toast" role="status"></div>
 </body></html>

@@ -1,10 +1,8 @@
-import {day, taipeiDay, keywords, topics, counts, filterItems, groupItems, validItem} from './engine.mjs';
+import {day, taipeiDay, keywords, topics, counts, filterItems, groupItems, coverage, roundup, validItem} from './engine.mjs';
 const $ = id => document.getElementById(id);
 const icons={
   search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
   bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
-  external:'<path d="M6 18 18 6M7 6h11v11"/>',
-  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
   close:'<path d="m5 5 14 14M5 19 19 5"/>',
   arrow:'<path d="M3 12h17m-7-7 7 7-7 7"/>',
   chevron:'<path d="m9 6 6 6-6 6"/>',
@@ -50,9 +48,9 @@ const saved=i=>prefs.saved.some(b=>b.id===i.id);
 const source=i=>index.sources[i.src].name;
 const blank='target="_blank" rel="noopener noreferrer"';
 const time=i=>`<time datetime="${new Date(i.ts*1000).toISOString()}" title="${brief(i.ts)} 臺北時間">${fmt(i.ts)}</time>`;
-const title=i=>`<a class="title ${prefs.seen.includes(i.id)?'seen':''}" data-open="${i.id}" href="${esc(i.url)}" ${blank} lang="${index.sources[i.src].group==='臺灣'?'zh-Hant':'en'}">${esc(i.title)} ${icon('external')}</a>`;
+const title=i=>`<a class="title ${prefs.seen.includes(i.id)?'seen':''}" data-open="${i.id}" href="${esc(i.url)}" ${blank} lang="${index.sources[i.src].group==='臺灣'?'zh-Hant':'en'}">${esc(i.title)}</a>`;
 const saveBtn=i=>`<button class="save iconbtn" data-save="${i.id}" aria-label="${saved(i)?'移除收藏':'稍後閱讀'} · ${esc(i.title)}" title="${saved(i)?'移除收藏':'稍後閱讀'}" aria-pressed="${saved(i)}">${icon('bookmark')}</button>`;
-const cveTags=i=>i.cves.length ? '<div class="cvelinks">'+i.cves.map(id=>`<a href="https://cve.sectools.tw/#${id}" ${blank} title="前往漏洞情報查看 ${id} 是否已列入 KEV">${id} ${icon('external')}</a>`).join('')+'</div>' : '';
+const cveTags=i=>i.cves.length ? '<div class="cvelinks">'+i.cves.map(id=>`<a href="https://cve.sectools.tw/#${id}" ${blank} title="前往漏洞情報查看 ${id} 是否已列入 KEV">${id}</a>`).join('')+'</div>' : '';
 const srcLabel=i=>`<button class="by" data-source="${i.src}">${esc(source(i))}</button>`;
 const option=(k,v)=>`<option value="${esc(k)}">${esc(v)}</option>`;
 const row=i=>`<article class="story"><div class="story-text"><div class="meta">${srcLabel(i)}${time(i)}${i.tags.slice(0,2).map(pill).join('')}</div><h3>${title(i)}</h3>${cveTags(i)}</div><div class="actions">${saveBtn(i)}<button class="iconbtn" data-link="${i.id}" title="複製原文連結" aria-label="複製原文連結 · ${esc(i.title)}">${icon('link')}</button></div></article>`;
@@ -81,7 +79,16 @@ function draw(reset=true){
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
   const data=view==='saved'?{sources:index.sources,items:[...prefs.saved].sort((a,b)=>b.ts-a.ts)}:index;
   filtered=filterItems(data,f,Date.now()/1000);
-  groups=groupItems(filtered,prefs.group&&view!=='saved');
+  const multi=view==='multi';
+  groups=groupItems(filtered,multi||(prefs.group&&view!=='saved'));
+  if(multi){
+    groups=groups.filter(g=>coverage(g).unique>1);
+    filtered=groups.flatMap(g=>coverage(g).entries.map(e=>e.item));
+  }
+  $('multiNote').hidden=!multi;
+  $('group').checked=multi||(prefs.group&&view!=='saved');
+  $('group').disabled=multi||view==='saved';
+  $('digest').disabled=!groups.length;
   $('total').textContent=groups.length===filtered.length ? filtered.length+' 篇' : `${groups.length} 組 · ${filtered.length} 篇`;
   const selection=[...prefs.tags,...prefs.words];
   $('active').innerHTML=(view==='mine'&&selection.length?`<button class="following" data-edit>追蹤中 · ${esc(selection.join('、'))}</button>`:'')+
@@ -92,12 +99,19 @@ function draw(reset=true){
     const related=g.related.length?`<details><summary>${icon('chevron')} 相關報導 ${g.related.length} 篇 <span>${esc(sourceNames.slice(0,2).join('、'))}</span></summary>
     ${g.related.map(x=>`<div class="related"><small>關聯依據 · ${esc(x.why)}</small>${row(x.item)}</div>`).join('')}</details>`:'';
     const separator=j===0||taipeiDay(groups[j-1].first.item.ts)!==taipeiDay(i.ts)?`<h2 class="dateline">${when(i.ts)}</h2>`:'';
+    if(multi){
+      const {entries,unique}=coverage(g);
+      const why=[...new Set(g.related.map(r=>r.why))].join('、');
+      const track=entries.map(({item})=>`<div class="stop">${row(item)}</div>`).join('');
+      return `${separator}<section class="event"><div class="eventLabel"><strong>${unique} 個來源 · ${entries.length} 篇</strong><span>分組依據　${esc(why)}</span></div>${track}</section>`;
+    }
     return `${separator}<div class="entry">${row(i)}${related}</div>`;
   }).join('');
   if(!groups.length) {
     $('stories').innerHTML='<div class="empty">'+(view==='mine'&&!selection.length?
       '<h3>建立你的追蹤清單</h3><p>挑選主題或輸入產品名稱，自動整理相關報導。</p><button class="dark" data-edit>設定追蹤</button>':
       view==='saved'&&!prefs.saved.length?'<h3>還沒有收藏</h3><p>點新聞旁的書籤，回到這裡接著讀。</p><button class="dark" data-all>瀏覽最新動態</button>':
+      multi?'<h3>目前沒有跨來源報導</h3><p>請放寬時間、搜尋詞或單一來源限制。</p><button class="dark" data-all>瀏覽全部新聞</button>':
       '<h3>沒有符合條件的新聞</h3><p>可以調整搜尋字詞、時間或來源。</p><button class="dark" data-all>顯示全部新聞</button>')+'</div>';
   }
   $('next').hidden=groups.length<=limit;
@@ -115,14 +129,14 @@ function show(title,content){
   $('panelTitle').textContent=title;$('dialogContent').innerHTML=content;$('panel').showModal();
 }
 function sources(){
-  show('新聞來源與更新',`<p>每小時排程讀取公開 RSS 或 Atom。若來源暫時無法更新，仍會保留之前的標題。索引收錄最多 60 天，每個來源至多 125 篇。最後發布於 ${brief(index.updated)}。</p><div class="source-list">${Object.entries(index.sources).map(([id,s])=>`<div><button data-source="${esc(id)}">${esc(s.name)}<small>${s.ok?index.items.filter(i=>i.src===id).length+' 篇':'更新延遲'}</small></button><a href="${esc(s.feed)}" ${blank}>RSS ${icon('external')}</a></div>`).join('')}</div>
+  show('新聞來源與更新',`<p>每小時排程讀取公開 RSS 或 Atom。若來源暫時無法更新，仍會保留之前的標題。索引收錄最多 60 天，每個來源至多 125 篇。最後發布於 ${brief(index.updated)}。</p><div class="source-list">${Object.entries(index.sources).map(([id,s])=>`<div><button data-source="${esc(id)}">${esc(s.name)}<small>${s.ok?index.items.filter(i=>i.src===id).length+' 篇':'更新延遲'}</small></button><a href="${esc(s.feed)}" ${blank}>RSS</a></div>`).join('')}</div>
   <h3>編排方式</h3><p>焦點優先選取近七天的臺灣資安報導。熱門主題依標題自動標記，同一篇可有多個主題。跨來源報導以共同 CVE 或標題相似度分組，請展開核對原文。CVE 標籤來自標題或 RSS 摘要，點選編號可前往漏洞情報查詢 KEV 收錄狀態。</p>
-  <h3>閱讀隱私</h3><p>收藏、追蹤和已讀紀錄只保存在這個瀏覽器。搜尋不會送往伺服器。開啟報導時會直接前往原出版網站。</p>`);
+  <h3>多方報導</h3><p>只顯示至少兩個來源的分組，先套用清單篩選才進行比對。若限定單一出版方，將不會有跨來源結果。產生簡報時延用現有的排序與分組。</p><h3>閱讀隱私</h3><p>收藏、追蹤和已讀紀錄只保存在這個瀏覽器。搜尋不會送往伺服器。開啟報導時會直接前往原出版網站。</p>`);
 }
 function edit(){
   show('設定追蹤',`<p>符合任一主題或關鍵字的新聞會進入「我的追蹤」。設定只存在這個瀏覽器。</p>
     <fieldset><legend>關注主題</legend>${allTopics.map(t=>`<label><input type="checkbox" value="${esc(t)}" ${prefs.tags.includes(t)?'checked':''}> ${esc(t)}</label>`).join('')}</fieldset>
-    <label for="words">關鍵字或產品名稱</label><textarea id="words" rows="3" placeholder="例如 Microsoft、Fortinet、台灣" maxlength="480">${esc(prefs.words.join('、'))}</textarea><p>以逗號、頓號或換行分隔，最多 32 組。</p>
+    <label for="words">關鍵字或產品名稱</label><textarea id="words" rows="3" placeholder="例如 Microsoft、Fortinet、台灣" maxlength="480" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" spellcheck="false" autocomplete="off">${esc(prefs.words.join('、'))}</textarea><p>以逗號、頓號或換行分隔，最多 32 組。</p>
     <div class="choices"><button id="wipe">清除選取</button><button id="apply" class="dark">儲存並查看</button></div>`);
   $('wipe').onclick=()=>{document.querySelectorAll('#panel input').forEach(x=>x.checked=false);$('words').value='';};
   $('apply').onclick=()=>{
@@ -138,7 +152,34 @@ function exportList(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   a.download='SecTools-News-'+new Date().toISOString().slice(0,10)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+function briefDialog(){
+  const slots=[...new Set([3,5,10].map(n=>Math.min(n,groups.length)))];
+  show('產生資安簡報',`<p>依清單順序擷取標題、來源、時間與連結。若只想挑幾篇，先加入「稍後閱讀」，再從該頁產生。</p>
+    <label for="length">收錄組數　</label><select id="length">${slots.map(n=>option(n,'前 '+n+' 組')).join('')}</select>
+    <textarea id="preview" aria-label="簡報預覽" rows="10" readonly spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"></textarea>
+    <div class="choices"><button id="saveBrief" class="thin">下載 TXT</button><button id="copyBrief" class="dark">複製簡報</button></div>`);
+  $('length').value=Math.min(5,groups.length);
+  const input=$('preview');
+  const stamp=when(index.updated)+' '+textDate(index.updated,{hour:'2-digit',minute:'2-digit'})+' 更新';
+  const update=()=>{
+    input.value=roundup(groups,index.sources,+$('length').value,stamp,brief);
+    input.scrollTop=0;$('copyBrief').textContent='複製簡報';
+  };
+  $('length').onchange=update;update();
+  $('copyBrief').onclick=async e=>{
+    const b=e.currentTarget;
+    try{await navigator.clipboard.writeText(input.value);b.textContent='已複製';}
+    catch{input.focus();input.select();b.textContent='已選取，請手動複製';}
+  };
+  $('saveBrief').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([input.value],{type:'text/plain;charset=utf-8'}));
+    a.download='SecTools-Brief-'+new Date((index.updated+8*3600)*1000).toISOString().slice(0,10)+'.txt';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
+}
 function install(){
+  $('digest').onclick=briefDialog;
   $('query').oninput=()=>draw();
   $('query').onsearch=()=>draw();
   for(const id of ['topic','type','hours','unread'])$(id).onchange=()=>draw();
@@ -183,19 +224,25 @@ function install(){
     if('link' in d){
       const url=library.get(d.link).url;
       try {await navigator.clipboard.writeText(url);notify('已複製原文連結');}
-      catch{show('原文連結','<label for="url">請複製以下網址</label><textarea id="url" readonly>'+esc(url)+'</textarea>');$('url').select();}
+      catch{show('原文連結','<label for="url">請複製以下網址</label><textarea id="url" readonly data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" spellcheck="false" autocomplete="off">'+esc(url)+'</textarea>');$('url').select();}
     }
   });
   document.addEventListener('keydown',e=>{
+    if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||$('panel').open||e.target.matches('input,textarea,select,[contenteditable]'))return;
+    if(['j','k'].includes(e.key.toLowerCase())){
+      const headlines=[...document.querySelectorAll('#stories .title')].filter(a=>a.getClientRects().length);
+      if(!headlines.length)return;
+      const idx=headlines.indexOf(document.activeElement);
+      const next=idx<0?0:idx+(e.key.toLowerCase()==='j'?1:-1);
+      const target=headlines[Math.max(0,Math.min(headlines.length-1,next))];
+      e.preventDefault();target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
+      return;
+    }
     if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!$('panel').open&&!e.target.matches('input,textarea,select')){
       e.preventDefault();$('query').focus();
     }
   });
 }
-$('navMenu').onclick=()=>{
-  const open=document.querySelector('nav').classList.toggle('open');
-  $('navMenu').setAttribute('aria-expanded',open);$('navMenu').setAttribute('aria-label',open?'關閉工具選單':'開啟工具選單');
-};
 async function start(){
   try{
     const res=await fetch('./data/news.json',{cache:'no-cache'});
@@ -209,7 +256,7 @@ async function start(){
     const sources=Object.entries(index.sources);
     $('type').innerHTML=option('','全部來源')+[...new Set(sources.map(([,s])=>s.group))].map(g=>option(g,g+'來源')).join('')+'<optgroup label="個別來源">'+sources.map(([s,v])=>option(s,v.name)).join('')+'</optgroup>';
     $('topic').innerHTML=option('','全部主題')+allTopics.map(t=>option(t,t)).join('');
-    $('date').textContent=when(index.updated)+'　·　'+textDate(index.updated,{hour:'2-digit',minute:'2-digit'})+' 更新';
+    $('date').innerHTML='<span>'+esc(when(index.updated))+'</span><span>'+esc(textDate(index.updated,{hour:'2-digit',minute:'2-digit'}))+' 更新</span>';
     $('sourceCount').textContent=sources.length+' 個來源';
     $('state').hidden=(Date.now()/1000-index.updated)<86400;
     $('state').textContent='最近一次更新已超過一天，請至各來源確認最新消息。';

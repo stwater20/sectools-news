@@ -30,3 +30,18 @@ test('Chinese variants, negative terms, CVEs, private watchlist and unread',()=>
  assert.deepEqual(filterItems(d,{hours:1},base.ts),[base]);
  assert.equal(taipeiDay(day-28800),1);
 });
+
+import {coverage,roundup} from '../engine.mjs';
+test('coverage measures distinct sources and keeps newest first',()=>{
+ const group=groupItems([base,second,{...second,id:'3000000000000000'}])[0];
+ assert.equal(coverage(group).unique,2);
+ assert.equal(coverage(group).entries.length,3);
+ assert.equal(coverage(group).entries[0].item,base);
+});
+test('brief respects group limit, preserves source URLs and deduplicates CVE references',()=>{
+ const g=groupItems([base,second,{...base,ts:1,title:'Skipped',cves:[]}]);
+ const text=roundup(g,{a:{name:'A'},b:{name:'B'}},1,'Today',ts=>String(ts));
+ assert.ok(text.includes(base.url)&&text.includes(second.url));
+ assert.equal(text.split('https://cve.sectools.tw/').length,2);
+ assert.ok(!text.includes('Skipped'));
+});
