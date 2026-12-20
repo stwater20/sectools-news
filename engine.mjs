@@ -25,8 +25,9 @@ function tokens(title){
   const words = normalize(title).match(/[a-z0-9]{2,}|[\u3400-\u9fff]+/gu)||[];
   return new Set(words.filter(w=>!stop.has(w)).flatMap(w=>w.charCodeAt(0)<128?[w]:Array.from(w.slice(1),(_,i)=>w.slice(i,i+2))));
 }
+const publisher=i=>i.src==='ics'?'cisa':i.src;
 function reason(a,b){
-  if(a.item.src===b.item.src) return '';
+  if(publisher(a.item)===publisher(b.item)) return '';
   if(a.item.cves.length && b.item.cves.length){
     if(a.item.cves.length>3 || b.item.cves.length>3) return '';
     return a.item.cves.find(c=>b.item.cves.includes(c))||'';
@@ -64,7 +65,7 @@ export function validItem(i,sources){
 
 export function coverage(group){
   const entries=[group.first,...group.related].sort((a,b)=>b.item.ts-a.item.ts);
-  return {entries,unique:new Set(entries.map(x=>x.item.src)).size};
+  return {entries,unique:new Set(entries.map(x=>publisher(x.item))).size};
 }
 export function roundup(groups,sources,limit,stamp,formatTime){
   const items=groups.slice(0,limit);

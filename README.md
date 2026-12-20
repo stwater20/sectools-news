@@ -2,14 +2,14 @@
 
 [![資安新聞 · 臺灣與國際資安快報 | SecTools News](./share.png)](https://news.sectools.tw/)
 
-[news.sectools.tw](https://news.sectools.tw/) 將臺灣警訊、國際報導和研究單位的公開 RSS／Atom 標題放在同一個閱讀頁面。所有時間皆為臺北時間。標題由原出版方提供，點選後另開來源網站，索引不收錄全文、摘要或圖片。本站和所列來源沒有隸屬關係。
+[news.sectools.tw](https://news.sectools.tw/) 將臺灣警訊、國際報導和研究單位的公開 RSS、Atom、RDF 與官方目錄標題放在同一個閱讀頁面。所有時間皆為臺北時間。標題由原出版方提供，點選後另開來源網站，索引不收錄全文、摘要或圖片。本站和所列來源沒有隸屬關係。
 
 ## 閱讀方式
 
 - 按 `/` 聚焦搜尋。空白代表同時符合，減號排除。例如 `Microsoft -AI`。臺與台、英文字母大小寫、全半形可互通。
 - 在「設定追蹤」加入主題、廠牌、產品名稱或 CVE 編號。符合任一條件就會出現在「我的追蹤」。
 - 用書籤保留稍後閱讀的標題和網址。即使報導退出索引，仍能從收藏取得原文連結。篩選列的選項可只看未讀、關閉分組或下載符合條件的純文字清單。
-- 點選熱門主題可讀近 7 日相關報導。同一篇可以有多個主題。焦點優先選擇近期臺灣資安報導，未經人工審稿。臺灣警訊欄專列國家資通安全研究院公告。
+- 點選熱門主題可讀近 7 日相關報導。同一篇可以有多個主題。焦點優先選擇近期臺灣資安報導，未經人工審稿。臺灣警訊欄收錄國家資通安全研究院及資通安全署的最新公告。
 - CVE 標籤來自標題或部分來源的短摘要。點選編號會連到 [SecTools 漏洞情報](https://cve.sectools.tw/) 查詢是否列入 KEV。缺少標籤不代表該事件沒有相關漏洞。
 
 ## 整理跨來源動態
@@ -52,6 +52,15 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ## 更新與發布
 
 - `.github/workflows/refresh.yml` 於每小時第 23 分排程，也可手動執行。排程時間可能因 GitHub Actions 排隊、暫停或來源故障而延後。
-- `scripts/refresh.py` 僅向固定來源請求，驗證 HTTPS 原文網域、日期和大小，拒絕含實體宣告的 XML。單一來源失敗時保留舊索引並標示更新延遲。少於三個有效來源或合計少於 20 篇時停止更新。單一來源最多保留 125 篇、最長 60 天。
+- `scripts/refresh.py` 僅向固定來源請求，驗證 HTTPS 原文網域、日期和大小，拒絕含實體宣告的 XML。單一來源失敗時保留舊索引並標示更新延遲。少於一半有效來源或合計少於 20 篇時停止更新。單一來源最多保留 125 篇、最長 60 天。每小時檢查一次，若內容及狀態皆不變，最多每六小時才另存一次檢查時間。
 - 資料未變時約六小時更新一次索引時間。前台顯示的是索引發布時間。超過一天未更新會顯示通知。
 - 自動化只提交通過測試的 `data/news.json`，再以內建 GitHub token 觸發 `pages.yml`。需允許 Actions 寫入預設分支與派送 workflow，並在 Pages 設為 GitHub Actions 發布。若發布被取消，可手動重跑 Publish Pages。
+
+## 新增通報與研究來源
+
+以下各站僅索引標題、連結、日期、來源、標籤與 CVE 編號。資通安全署使用[官方新聞稿目錄](https://moda.gov.tw/ACS/press/news/press/820)，原始資料依[網站開放宣告](https://moda.gov.tw/announcement/publicdeclare/951)發布，僅記日期。JVN 顯示來源的更新日期。
+
+- 臺灣　[資通安全署](https://moda.gov.tw/ACS/press/news/press/820)、[TechNews 資安](https://infosecu.technews.tw/feed/)、[戴夫寇爾 DEVCORE](https://devco.re/rss)
+- 通報　[JVN 日本漏洞公告](https://jvn.jp/en/rss/jvn.rdf)、[英國 NCSC](https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml)、[CISA 工控通報](https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml)
+- 原廠　[AWS Security Bulletins](https://aws.amazon.com/security/security-bulletins/rss/feed/)、[WordPress 安全更新](https://wordpress.org/news/category/security/feed/)、[Ubuntu Security Notices](https://ubuntu.com/security/notices/rss.xml)、[Debian 安全公告](https://www.debian.org/security/dsa)、[Fortinet PSIRT](https://www.fortiguard.com/rss/ir.xml)
+- 研究　[Wordfence](https://www.wordfence.com/blog/feed/)、[SANS ISC](https://isc.sans.edu/rssfeed.xml)、[Sophos](https://www.sophos.com/en-us/blog/feed)、[Securelist](https://securelist.com/feed/)

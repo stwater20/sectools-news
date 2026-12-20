@@ -17,12 +17,27 @@ from xml.etree import ElementTree as ET
 OUTPUT = Path(__file__).resolve().parents[1] / 'data' / 'news.json'
 UTC = timezone.utc
 TAIPEI = timezone(timedelta(hours=8))
-MAX_BYTES = 4_000_000
+MAX_BYTES = 8_000_000
 AGENT = 'SecTools-News/1.0 (+https://news.sectools.tw/)'
-# name, type, feed, allowed destination host
+# Publisher, group, listing/feed and allowed destination host
 SOURCES = {
     'nics': ('國家資通安全研究院', '臺灣', 'https://www.nics.nat.gov.tw/RSS2.xml', 'www.nics.nat.gov.tw'),
     'ithome': ('iThome', '臺灣', 'https://www.ithome.com.tw/rss/security', 'www.ithome.com.tw'),
+    'acs': ('資通安全署', '臺灣', 'https://moda.gov.tw/ACS/press/news/press/820', 'moda.gov.tw'),
+    'techn': ('TechNews 資安', '臺灣', 'https://infosecu.technews.tw/feed/', 'infosecu.technews.tw'),
+    'devcore': ('戴夫寇爾 DEVCORE', '臺灣', 'https://devco.re/rss', 'devco.re'),
+    'jvn': ('JVN 日本漏洞公告', '通報', 'https://jvn.jp/en/rss/jvn.rdf', 'jvn.jp'),
+    'uk': ('英國 NCSC', '通報', 'https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml', 'www.ncsc.gov.uk'),
+    'ics': ('CISA 工控通報', '通報', 'https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml', 'www.cisa.gov'),
+    'aws': ('AWS Security Bulletins', '原廠', 'https://aws.amazon.com/security/security-bulletins/rss/feed/', 'aws.amazon.com'),
+    'wp': ('WordPress 安全更新', '原廠', 'https://wordpress.org/news/category/security/feed/', 'wordpress.org'),
+    'ubuntu': ('Ubuntu Security Notices', '原廠', 'https://ubuntu.com/security/notices/rss.xml', 'ubuntu.com'),
+    'debian': ('Debian 安全公告', '原廠', 'https://www.debian.org/security/dsa', 'lists.debian.org'),
+    'forti': ('Fortinet PSIRT', '原廠', 'https://www.fortiguard.com/rss/ir.xml', 'fortiguard.fortinet.com'),
+    'wf': ('Wordfence', '研究', 'https://www.wordfence.com/blog/feed/', 'www.wordfence.com'),
+    'sans': ('SANS ISC', '研究', 'https://isc.sans.edu/rssfeed.xml', 'isc.sans.edu'),
+    'sophos': ('Sophos', '研究', 'https://www.sophos.com/en-us/blog/feed', 'www.sophos.com'),
+    'secure': ('Securelist', '研究', 'https://securelist.com/feed/', 'securelist.com'),
     'cisa': ('CISA', '通報', 'https://www.cisa.gov/cybersecurity-advisories/alerts.xml', 'www.cisa.gov'),
     'eu': ('CERT-EU', '通報', 'https://cert.europa.eu/publications/security-advisories-rss', 'cert.europa.eu'),
     'sw': ('SecurityWeek', '國際', 'https://www.securityweek.com/feed/', 'www.securityweek.com'),
@@ -36,6 +51,9 @@ SOURCES = {
     'cf': ('Cloudflare', '研究', 'https://blog.cloudflare.com/tag/security/rss/', 'blog.cloudflare.com'),
 }
 THEMES = {
+    'WordPress': r'\bwordpress\b|\bwoocommerce\b|wordfence|wp plugin',
+    '工控安全': r'\bscada\b|industrial control|\bplc\b|工控|工業控制',
+    '雲端安全': r'\baws\b|amazon web services|\bazure\b|google cloud|kubernetes|雲端',
     '勒索攻擊': r'ransom|extorti|勒索|贖金|劫持資料',
     '詐騙與釣魚': r'fraud|phish|smish|scam|impersonat|social engineering|詐騙|詐欺|釣魚|社交工程|冒充|假冒',
     '資料外洩': r'exposed|privacy|leak|breach|data thef|stolen data|data theft|外洩|外泄|洩漏|個資|隱私|竊取資料|資料遭竊',
@@ -76,19 +94,60 @@ def date_of(value, local):
 
 def classify(title, source):
     tags = [t for t,pattern in THEMES.items() if re.search(pattern,title,re.I)]
-    if source in ('nics','eu') and '漏洞修補' not in tags:
+    fixed = {'ics':'工控安全','wp':'WordPress','wf':'WordPress','aws':'雲端安全'}.get(source)
+    if fixed and fixed not in tags:
+        tags.insert(0,fixed)
+    if source in ('nics','eu','jvn','ics','forti','ubuntu','debian','wp') and '漏洞修補' not in tags:
         tags.insert(0,'漏洞修補')
     return tags[:3] or ['產業動態']
 
 
+def acs_releases(data, now):
+    # The ACS publishes a first-party, CC0 listing. Read only its dated press links.
+    if len(data)>MAX_BYTES or b'\x00' in data:
+        raise ValueError('Invalid press listing')
+    rows=[]
+    for section in data.decode('utf-8-sig').split('</a>'):
+        match=re.search(r'<a\s+href="(/ACS/press/news/press/\d{3,12})"[^>]{0,1500}>\s*'
+                        r'<div class="listDate[^"]*">(\d{4}-\d\d-\d\d)</div>\s*'
+                        r'<div [^>]*>\s*<b [^>]*>([^<]{1,600})</b>',section)
+        if not match: continue
+        path,stamp,title=match.groups()
+        title=normalize_text(title)
+        try:
+            ts=date_of(stamp, True)
+        except ValueError:
+            continue
+        if not title or len(title)>360 or not now-60*86400<=ts<=now+600: continue
+        url=clean_link('https://moda.gov.tw'+path,'moda.gov.tw')
+        rows.append(dict(id=hashlib.sha256(url.encode()).hexdigest()[:16],title=title,url=url,src='acs',
+                         ts=ts,tags=classify(title,'acs'),cves=sorted(set(CVE.findall(title.upper())))[:8]))
+    return rows
+
+
 def parse(data, src, now):
+    if src=='acs':
+        return acs_releases(data,now)
     if len(data) > MAX_BYTES or re.search(br'<!\s*(ENTITY|DOCTYPE)',data, re.I) or b'\x00' in data:
         raise ValueError('Invalid XML payload')
+    if src=='devcore':
+        # Older items can contain a raw ampersand. Isolate and validate the small
+        # metadata fields independently; the article bodies never enter the index.
+        chunks=[]
+        for raw in re.findall(br'<item>(.*?)</item>',data,re.S)[:110]:
+            fields=[]
+            for key in (b'title',b'pubDate',b'link'):
+                m=re.search(b'<'+key+b'>(.{1,2000}?)</'+key+b'>',raw,re.S)
+                if m: fields.append(re.sub(br'&(?!amp;|lt;|gt;|apos;|quot;|#\d+;|#x[\da-fA-F]+;)',b'&amp;',m[0]))
+            if len(fields)==3:chunks.append(b'<item>'+b''.join(fields)+b'</item>')
+        data=b'<rss>'+b''.join(chunks)+b'</rss>'
     root = ET.fromstring(data.lstrip())
     rows = []
     for item in (root.findall('.//{*}item') + root.findall('.//{*}entry'))[:110]:
         title = normalize_text(item.findtext('{*}title'))
-        info = item.findtext('{*}pubDate') or item.findtext('{*}published') or item.findtext('{*}updated')
+        info = item.findtext('{*}pubDate') or item.findtext('{*}published') or item.findtext('{*}updated') or item.findtext('{*}date')
+        if src=='devcore' and re.search('實習|招募|徵才|recruit|internship',title,re.I):
+            continue
         if not title or len(title)>360 or not info:
             continue
         try:
@@ -102,7 +161,7 @@ def parse(data, src, now):
             continue
         ids = set(CVE.findall(title.upper()))
         # Treat only short advisories as discussing specific CVEs. Never copy article text.
-        if src in ('nics','eu','ithome','reg','thn','sw') and not ids:
+        if src in ('nics','eu','ithome','reg','thn','sw','aws','ics','forti','jvn','ubuntu','debian','wp','techn','wf') and not ids:
             short = item.findtext('{*}description') or item.findtext('{*}summary') or ''
             if len(short)<2500:
                 ids.update(CVE.findall(normalize_text(short).upper()))
@@ -138,7 +197,7 @@ def gather(src, now):
 
 
 def merge(old, results, now):
-    if sum(bool(b) for b in results.values()) < 3:
+    if sum(bool(b) for b in results.values()) < max(3,len(SOURCES)//2):
         raise RuntimeError('Too few feeds. Preserving the last index.')
     rows = {r['id']:r for r in old.get('items',[]) if r['src'] in SOURCES and r['ts']>=now-60*86400}
     for items in results.values():
@@ -155,8 +214,11 @@ def merge(old, results, now):
     if len(unique)<20:
         raise RuntimeError('Incomplete index, not publishing')
     sources = {s:dict(name=v[0],group=v[1],feed=v[2],domain=v[3],ok=bool(results[s])) for s,v in SOURCES.items()}
+    for key,info in sources.items():
+        prev=old.get('sources',{}).get(key,{})
+        info['checked']=now if info['ok'] else prev.get('checked',old.get('updated') if prev.get('ok') else None)
     doc = dict(updated=now,sources=sources,items=list(unique.values()))
-    if doc['items']==old.get('items') and sources==old.get('sources') and now-old.get('updated',0)<21600:
+    if doc['items']==old.get('items') and all({k:v for k,v in info.items() if k!='checked'}=={k:v for k,v in old.get('sources',{}).get(name,{}).items() if k!='checked'} for name,info in sources.items()) and sources.keys()==old.get('sources',{}).keys() and now-old.get('updated',0)<21600:
         return old
     return doc
 

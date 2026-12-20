@@ -47,7 +47,7 @@ function readPrefs(){
 const saved=i=>prefs.saved.some(b=>b.id===i.id);
 const source=i=>index.sources[i.src].name;
 const blank='target="_blank" rel="noopener noreferrer"';
-const time=i=>`<time datetime="${new Date(i.ts*1000).toISOString()}" title="${brief(i.ts)} 臺北時間">${fmt(i.ts)}</time>`;
+const time=i=>`<time datetime="${new Date(i.ts*1000).toISOString()}" title="${brief(i.ts)} 臺北時間">${['acs','debian'].includes(i.src)?textDate(i.ts,{month:'2-digit',day:'2-digit'}):fmt(i.ts)}</time>`;
 const title=i=>`<a class="title ${prefs.seen.includes(i.id)?'seen':''}" data-open="${i.id}" href="${esc(i.url)}" ${blank} lang="${index.sources[i.src].group==='臺灣'?'zh-Hant':'en'}">${esc(i.title)}</a>`;
 const saveBtn=i=>`<button class="save iconbtn" data-save="${i.id}" aria-label="${saved(i)?'移除收藏':'稍後閱讀'} · ${esc(i.title)}" title="${saved(i)?'移除收藏':'稍後閱讀'}" aria-pressed="${saved(i)}">${icon('bookmark')}</button>`;
 const cveTags=i=>i.cves.length ? '<div class="cvelinks">'+i.cves.map(id=>`<a href="https://cve.sectools.tw/#${id}" ${blank} title="前往漏洞情報查看 ${id} 是否已列入 KEV">${id}</a>`).join('')+'</div>' : '';
@@ -57,13 +57,13 @@ const row=i=>`<article class="story"><div class="story-text"><div class="meta">$
 function spotlight(){
   const now=Date.now()/1000;
   const recent=index.items.filter(i=>i.ts>=now-7*day);
-  const feature=recent.find(i=>i.src==='ithome'&& i.title.length>20 && i.title.length<=62 && /CVE|CWE|漏洞|個資|外洩|勒索|威脅|修補|攻擊/.test(i.title)) ||
+  const feature=recent.find(i=>index.sources[i.src].group==='臺灣'&& i.title.length>20 && i.title.length<=62 && /CVE|CWE|漏洞|個資|外洩|勒索|威脅|修補|攻擊|詐騙|偽冒|資安/.test(i.title)) ||
     recent.find(i=>i.src==='ithome') || recent[0] || index.items[0];
   $('lead').innerHTML=`<img src="./cover.svg" width="440" height="358" alt=""><div class="leadtext"><div class="kicker"><b></b> 焦點新聞 <i></i> SPOTLIGHT</div><h2>${title(feature)}</h2><div class="meta">${srcLabel(feature)}${time(feature)}${saveBtn(feature)}</div></div>`;
   const hot=counts(recent).slice(0,5);
   $('bars').innerHTML=hot.map(([t,n])=>`<button data-hot="${esc(t)}"><span>${esc(t)}</span><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" fill="#e6e7e5"/><rect width="${n/hot[0][1]*100}" height="6" fill="currentColor"/></svg><strong>${n}</strong></button>`).join('')||'<p>近七日暫無報導</p>';
-  $('advisories').innerHTML=index.items.filter(i=>i.src==='nics').slice(0,4).map(i=>
-    `<article><div class="meta"><b>國家資通安全研究院</b>${time(i)}</div><h3>${title(i)}</h3>${cveTags(i)}</article>`).join('')||'<p>暫無新增警訊。</p>';
+  $('advisories').innerHTML=index.items.filter(i=>['nics','acs'].includes(i.src)).slice(0,4).map(i=>
+    `<article><div class="meta"><b>${esc(source(i))}</b>${time(i)}</div><h3>${title(i)}</h3>${cveTags(i)}</article>`).join('')||'<p>暫無新增警訊。</p>';
 }
 function filters(){
   return {query:$('query').value,type:$('type').value,topic:$('topic').value,hours:+$('hours').value,unread:$('unread').checked,
@@ -129,7 +129,19 @@ function show(title,content){
   $('panelTitle').textContent=title;$('dialogContent').innerHTML=content;$('panel').showModal();
 }
 function sources(){
-  show('新聞來源與更新',`<p>每小時排程讀取公開 RSS 或 Atom。若來源暫時無法更新，仍會保留之前的標題。索引收錄最多 60 天，每個來源至多 125 篇。最後發布於 ${brief(index.updated)}。</p><div class="source-list">${Object.entries(index.sources).map(([id,s])=>`<div><button data-source="${esc(id)}">${esc(s.name)}<small>${s.ok?index.items.filter(i=>i.src===id).length+' 篇':'更新延遲'}</small></button><a href="${esc(s.feed)}" ${blank}>RSS</a></div>`).join('')}</div>
+  const list=Object.entries(index.sources),categories=[...new Set(list.map(([,s])=>s.group))];
+  const n=list.filter(([,s])=>s.ok).length;
+  const sections=categories.map(group=>{
+    const rows=list.filter(([,s])=>s.group===group);
+    return `<h3>${esc(group)} · ${rows.length}</h3><div class="source-list">${rows.map(([id,s])=>{
+      const total=index.items.filter(i=>i.src===id).length;
+      const checked=s.checked?brief(s.checked):'尚無紀錄';
+      return `<div><button data-source="${esc(id)}"><span>${esc(s.name)}<small class="${s.ok?'ok':'late'}">${s.ok?'已讀取':'更新延遲'} · 上次成功 ${checked}</small></span><b>${total} 篇</b></button><a href="${esc(s.feed)}" ${blank}>${id==='acs'?'目錄':'訂閱'}</a></div>`;
+    }).join('')}</div>`;
+  }).join('');
+  show('新聞來源與更新',`<div class="health"><strong>${n} / ${list.length} 個管道讀取成功</strong><span>${index.items.length} 篇 · ${brief(index.updated)} 臺北時間</span></div>
+  <p>每小時第 23 分排程檢查。沒有變化時每 6 小時保存一次檢查時間。來源未提供近期有效標題時保留先前資料，每個來源最多 125 篇、最長 60 天。</p>
+  ${sections}
   <h3>編排方式</h3><p>焦點優先選取近七天的臺灣資安報導。熱門主題依標題自動標記，同一篇可有多個主題。跨來源報導以共同 CVE 或標題相似度分組，請展開核對原文。CVE 標籤來自標題或 RSS 摘要，點選編號可前往漏洞情報查詢 KEV 收錄狀態。</p>
   <h3>多方報導</h3><p>只顯示至少兩個來源的分組，先套用清單篩選才進行比對。若限定單一出版方，將不會有跨來源結果。產生簡報時延用現有的排序與分組。</p><h3>閱讀隱私</h3><p>收藏、追蹤和已讀紀錄只保存在這個瀏覽器。搜尋不會送往伺服器。開啟報導時會直接前往原出版網站。</p>`);
 }
@@ -257,7 +269,9 @@ async function start(){
     $('type').innerHTML=option('','全部來源')+[...new Set(sources.map(([,s])=>s.group))].map(g=>option(g,g+'來源')).join('')+'<optgroup label="個別來源">'+sources.map(([s,v])=>option(s,v.name)).join('')+'</optgroup>';
     $('topic').innerHTML=option('','全部主題')+allTopics.map(t=>option(t,t)).join('');
     $('date').innerHTML='<span>'+esc(when(index.updated))+'</span><span>'+esc(textDate(index.updated,{hour:'2-digit',minute:'2-digit'}))+' 更新</span>';
-    $('sourceCount').textContent=sources.length+' 個來源';
+    const delayed=sources.filter(([,s])=>!s.ok).length;
+    $('sourceCount').textContent=delayed?(sources.length-delayed)+' / '+sources.length+' 正常':sources.length+' 個來源';
+    $('sources').classList.toggle('delayed',!!delayed);
     $('state').hidden=(Date.now()/1000-index.updated)<86400;
     $('state').textContent='最近一次更新已超過一天，請至各來源確認最新消息。';
     spotlight();draw();install();$('desk').hidden=false;

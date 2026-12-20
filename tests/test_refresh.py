@@ -33,6 +33,18 @@ class Feeds(unittest.TestCase):
         self.assertEqual(f.parse(atom,'reg',self.now)[0]['ts'],self.now)
         self.assertEqual(f.date_of('Fri, 18 Dec 2026 12:00:00 CET', False),self.now)
 
+    def test_agency_listing(self):
+        fixture='<a href="/ACS/press/news/press/12345" class="test"><div class="listDate me-2">2026-12-18</div><div class="row"><b class="title5">資安署 通報</b></div></a>'
+        rows=f.parse(fixture.encode(),'acs',self.now)
+        self.assertEqual(rows[0]['url'],'https://moda.gov.tw/ACS/press/news/press/12345')
+        self.assertFalse(f.parse(fixture.replace('/ACS/','/OTHER/').encode(),'acs',self.now))
+
+    def test_valid_dated_feeds(self):
+        xml='<rss xmlns:dc="https://example.test/date"><item><title>XYZ</title><dc:date>2026-12-18T08:30:00+09:00</dc:date><link>https://jvn.jp/en/foo/</link></item></rss>'
+        self.assertIn('漏洞修補',f.parse(xml.encode(),'jvn',self.now)[0]['tags'])
+        xml='<rss><item><title>News && research</title><pubDate>2026-12-18</pubDate><link>https://devco.re/blog/1/</link></item></rss>'
+        self.assertEqual(f.parse(xml.encode(),'devcore',self.now)[0]['title'],'News && research')
+
     def test_link_safety(self):
         for url in ('https://d.test@evil.invalid/','/url','http://d.test/a','javascript:void(0)','https://d.test/a\nb','https://d.test.other/test'):
             self.assertIsNone(f.clean_link(url,'d.test'))

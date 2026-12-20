@@ -45,3 +45,7 @@ test('brief respects group limit, preserves source URLs and deduplicates CVE ref
  assert.equal(text.split('https://cve.sectools.tw/').length,2);
  assert.ok(!text.includes('Skipped'));
 });
+
+test('CISA channels do not count as independent publishers',()=>{
+ assert.equal(groupItems([{...base,src:'ics'},{...second,src:'cisa'}]).length,2);
+});
