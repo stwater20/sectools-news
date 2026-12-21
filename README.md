@@ -53,7 +53,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 - `.github/workflows/refresh.yml` 於每小時第 23 分排程，也可手動執行。排程時間可能因 GitHub Actions 排隊、暫停或來源故障而延後。
 - `scripts/refresh.py` 僅向固定來源請求，驗證 HTTPS 原文網域、日期和大小，拒絕含實體宣告的 XML。單一來源失敗時保留舊索引並標示更新延遲。少於一半有效來源或合計少於 20 篇時停止更新。單一來源最多保留 125 篇、最長 60 天。每小時檢查一次，若內容及狀態皆不變，最多每六小時才另存一次檢查時間。
-- CERT-EU 的 RSS 暫時失敗時會間隔兩秒重試一次，再讀取同一機構的[官方安全公告列表](https://cert.europa.eu/publications/security-advisories/)。只接受符合公告編號、日期及官方連結格式的資料。若上游拒絕存取、限制流量或全部讀取失敗，就保留上次成功時間並標示延遲。\n- 資料未變時約六小時更新一次索引時間。前台顯示的是索引發布時間。超過一天未更新會顯示通知。
+- CERT-EU 的 RSS 暫時失敗時會間隔兩秒重試一次，再讀取同一機構的[官方安全公告列表](https://cert.europa.eu/publications/security-advisories/)。只接受符合公告編號、日期及官方連結格式的資料。若上游拒絕存取、限制流量或全部讀取失敗，就保留上次成功時間並標示延遲。
+- 資料未變時約六小時更新一次索引時間。前台顯示的是索引發布時間。超過一天未更新會顯示通知。
 - 自動化只提交通過測試的 `data/news.json`，再以內建 GitHub token 觸發 `pages.yml`。需允許 Actions 寫入預設分支與派送 workflow，並在 Pages 設為 GitHub Actions 發布。若發布被取消，可手動重跑 Publish Pages。
 
 ## 新增通報與研究來源
