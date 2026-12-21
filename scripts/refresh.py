@@ -9,7 +9,9 @@ from pathlib import Path
 import re
 import ssl
 import subprocess
-from urllib.error import URLError
+from time import sleep
+from urllib.error import HTTPError, URLError
+from zoneinfo import ZoneInfo
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
@@ -184,9 +186,94 @@ def download(endpoint):
                                        str(MAX_BYTES),'-A',AGENT,'-fsSL',endpoint])
 
 
+CERT_PATH = '/publications/security-advisories/'
+CERT_SITE = 'https://' + SOURCES['eu'][-1]
+BRUSSELS = ZoneInfo('Europe/Brussels')
+
+
+def cert_listing(data, now):
+    """Use the publisher's dated advisory links only. Never index page markup."""
+    if len(data)>MAX_BYTES or b'\x00' in data:
+        raise ValueError('Invalid CERT-EU listing')
+    rows = {}
+    for section in data.decode('utf-8-sig').split('</a>'):
+        link = re.search(r'<a\s+href="(/publications/security-advisories/(\d{4}-\d{3,5})/)"[^>]{0,500}>',section)
+        if not link:
+            continue
+        path, code = link.groups()
+        body = section[link.end():]
+        title = re.search(r'<h3\b[^>]{0,300}>([^<]{1,600})</h3>',body)
+        date = re.search(r'<div class="publications--list--item--link--date">([^<]{1,80})</div>',body)
+        if not title or not date:
+            continue
+        title = normalize_text(title[1])
+        if not title.startswith(code+':') or len(title)>360:
+            continue
+        stamp, _, zone = date[1].strip().rpartition(' ')
+        if zone not in ('CET','CEST'):
+            continue
+        try:
+            dt = datetime.strptime(stamp,'%A, %B %d, %Y %I:%M:%S %p')
+            ts = int(dt.replace(tzinfo=timezone(timedelta(hours=1 if zone=='CET' else 2))).timestamp())
+        except (ValueError,OverflowError):
+            continue
+        if not now-60*86400<=ts<=now+600:
+            continue
+        url = clean_link(CERT_SITE+path,SOURCES['eu'][-1])
+        if not url:
+            continue
+        desc = re.search(r'<p class="publications--list--item--link--description">(.{1,2500}?)</p>',body,re.S)
+        ids = set(CVE.findall(title.upper()))
+        if not ids and desc:
+            ids.update(CVE.findall(normalize_text(desc[1]).upper()))
+        rows[url] = dict(id=hashlib.sha256(url.encode()).hexdigest()[:16],title=title,url=url,src='eu',
+                         ts=ts,tags=classify(title,'eu'),cves=sorted(ids)[:8])
+    return sorted(rows.values(),key=lambda r:-r['ts'])[:10]
+
+
+def cert_get(endpoint):
+    # Only fixed CERT-EU HTTPS URLs. No redirects, cookies, or external mirrors.
+    response = subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error',
+                               '--connect-timeout','6','--max-time','18','--max-filesize',str(MAX_BYTES),
+                               '--user-agent',AGENT,'--write-out',r'\n%{http_code}',endpoint],
+                              check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=22)
+    body,_,code = response.stdout.rpartition(b'\n')
+    if code!=b'200':
+        raise HTTPError(endpoint,int(code),'CERT-EU unavailable',None,None)
+    if len(body)>MAX_BYTES:
+        raise ValueError('Oversize response')
+    return body
+
+
+def cert_rows(now):
+    rss=SOURCES['eu'][2]
+    year=datetime.fromtimestamp(now, BRUSSELS).year
+    def archive():
+        return cert_listing(cert_get(CERT_SITE+CERT_PATH+str(year)),now)
+    for label, action in [('RSS',lambda:parse(download(rss),'eu',now)),
+                          ('RSS retry',lambda:parse(cert_get(rss),'eu',now)),
+                          ('official listing',archive)]:
+        try:
+            rows=action()
+            if rows:
+                print('eu:',label,'validated',len(rows))
+                return rows
+            problem='no valid current entries'
+        except HTTPError as exc:
+            if exc.code in (401,403,429) or exc.headers and exc.headers.get('Retry-After'):
+                raise
+            problem=f'HTTP {exc.code}'
+        except (ValueError,ET.ParseError,OSError,subprocess.SubprocessError) as exc:
+            problem=type(exc).__name__
+        print('eu:',label,problem)
+        if label=='RSS':
+            sleep(2)
+    raise ValueError('CERT-EU RSS and official listing unavailable')
+
+
 def gather(src, now):
     try:
-        rows = parse(download(SOURCES[src][2]),src,now)
+        rows = cert_rows(now) if src=='eu' else parse(download(SOURCES[src][2]),src,now)
         if not rows:
             raise ValueError('No valid current articles')
         print(src, len(rows))
