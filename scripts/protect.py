@@ -38,3 +38,11 @@ if (root/'engine.mjs').exists():
 assert allowed and "script-src 'self'" in text
 text=text.replace("script-src 'self'","script-src "+' '.join(allowed))
 page.write_text(text)
+
+# Public feed metadata only. No tracking or article bodies.
+import json
+data=root/'data'
+doc=json.loads((data/'news.json').read_bytes())
+sources=[[key,v['name'],v['ok'],v.get('checked'),sum(r['src']==key for r in doc['items'])]
+         for key,v in doc['sources'].items()]
+(data/'health.json').write_text(json.dumps(dict(version=1,updated=doc['updated'],count=len(doc['items']),sources=sources),ensure_ascii=False))
