@@ -139,7 +139,10 @@ aside{min-width:0;padding:4px 0 0 clamp(24px,2.4vw,38px);border-left:1px solid v
 .tips button{font-family:monospace;background:white;padding:5px 10px;border-radius:4px}
 .tips svg{width:15px}
 footer{margin-top:65px;border-top:1px solid var(--line);padding:24px 0 42px;font-size:13px;color:var(--quiet);gap:18px;flex-wrap:wrap}
-footer a,footer button{font-weight:620;color:var(--text)}
+footer a,footer button{display:inline-flex;align-items:center;min-height:40px;font-weight:620;color:var(--text);white-space:nowrap}
+footer>div{display:flex;align-items:center;gap:14px}
+footer .st-coffee{gap:5px}
+footer .st-coffee svg{width:15px;height:15px}
 footer button{margin-left:auto}
 dialog{width:min(94%,540px);max-height:88dvh;border:1px solid #c6cdce;border-radius:10px;padding:0;color:var(--ink);background:var(--paper)}
 dialog::backdrop{background:#10263d70}
@@ -205,6 +208,7 @@ textarea{width:100%;padding:10px;border-radius:6px;border:1px solid #c5d2d6;marg
  summary span{display:none}#advisories{display:block}
  footer{gap:12px;justify-content:space-between}footer span{order:4;flex-basis:100%}footer button{margin:0}
 }
+@media(max-width:420px){footer>div{flex-basis:100%;justify-content:space-between}}
 @media(max-width:390px){
  .views{gap:10px}.tabs #edit{font-size:12px;padding:5px 7px}.tabs #edit svg{display:none}
  .views button{font-size:13px}.views small{font-size:11px;padding:2px 3px;min-width:17px}
